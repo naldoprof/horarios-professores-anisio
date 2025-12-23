@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>SGE ANISIO TEIXEIRA - v27.0</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f0f2f5; color: #1a202c; }
+        .hidden { display: none !important; }
+        
+        #login-screen { 
+            height: 100vh; width: 100vw; display: flex; justify-content: center; align-items: center; 
+            background: #2d3748; position: fixed; top: 0; left: 0; z-index: 9999;
+        }
+        .login-card { background: white; padding: 40px; border-radius: 12px; width: 350px; text-align: center; box-shadow: 0 20px 25px rgba(0,0,0,0.2); }
+
+        header { background: #1a202c; color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; font-size: 1.2em; }
+        .main-layout { display: flex; padding: 20px; gap: 20px; }
+        .sidebar { width: 550px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .content { flex: 1; background: white; padding: 20px; border-radius: 8px; min-height: 85vh; }
+
+        input, select { width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; }
+        label { font-size: 11px; font-weight: bold; color: #4a5568; display: block; margin-top: 10px; }
+        button { padding: 8px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-blue { background: #3182ce; color: white; width: 100%; }
+        .btn-green { background: #38a169; color: white; width: 100%; }
+        
+        .restricao-table-wrapper { max-height: 200px; overflow-y: auto; margin-top: 10px; border: 1px solid #edf2f7; }
+        .restricao-table { width: 100%; font-size: 9px; border-collapse: collapse; }
+        .restricao-table th, .restricao-table td { border: 1px solid #edf2f7; padding: 3px; text-align: center; }
+        .turno-label { background: #2d3748; color: white; font-weight: bold; }
+        .btn-day-toggle { background: #cbd5e0; border: 1px solid #a0aec0; font-size: 9px; width: 100%; cursor: pointer; border-radius: 3px; }
+
+        /* AREA DE BACKUP */
+        .backup-section { display: flex; gap: 5px; margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px; }
+        .btn-backup { font-size: 10px; background: #4a5568; color: white; flex: 1; }
+
+        .search-section { margin-top: 20px; background: #ebf8ff; padding: 15px; border-radius: 8px; border: 1px solid #bee3f8; }
+        .grid-gestao { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 20px; border-top: 2px solid #edf2f7; padding-top: 15px; }
+        .col-gestao { background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid #e2e8f0; }
+        .item-gestao { display: flex; justify-content: space-between; align-items: center; font-size: 10px; padding: 4px 0; border-bottom: 1px solid #edf2f7; background: white; }
+
+        .dia-bloco { margin-bottom: 25px; border: 1px solid #cbd5e0; border-radius: 8px; overflow: hidden; }
+        .dia-bloco h3 { background: #2d3748; color: white; margin: 0; padding: 8px; text-align: center; font-size: 14px; }
+        .grade-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .grade-table th, .grade-table td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; font-size: 11px; position: relative; word-wrap: break-word; }
+        .grade-table th { background: #edf2f7; color: #4a5568; }
+        .del-btn { color: #e53e3e; cursor: pointer; position: absolute; top: 2px; right: 4px; font-weight: bold; font-size: 14px; }
+        .celula-vazia { color: #cbd5e0; }
+        .aula-ativa { background: #f0fff4; border: 1px solid #68d391 !important; font-weight: bold; }
+
+        @media print {
+            .sidebar, header, button { display: none !important; }
+            .main-layout { display: block; }
+            .content { border: none; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h2>SGE ANISIO TEIXEIRA</h2>
+            <input type="text" id="user" placeholder="Usuário">
+            <input type="password" id="pass" placeholder="Senha">
+            <button class="btn-blue" onclick="autenticar()">ENTRAR</button>
+        </div>
+    </div>
+
+    <div id="main-system" class="hidden">
+        <header>
+            <span>🏫 GESTÃO DE HORARIOS ANISIO TEIXEIRA</span>
+            <button onclick="location.reload()" style="background:#e53e3e; color:white; font-size: 11px;">Sair</button>
+        </header>
+
+        <div class="main-layout">
+            <aside class="sidebar">
+                <div id="menu-admin" class="hidden">
+                    <h3>⚙️ Painel de Cadastro</h3>
+                    <input type="hidden" id="edit-id" value="">
+                    <select id="cad-tipo" onchange="alternarCampos()">
+                        <option value="profs">Professor</option>
+                        <option value="discs">Disciplina</option>
+                        <option value="turmas">Turma</option>
+                    </select>
+                    <input type="text" id="cad-nome" placeholder="Nome">
+                    
+                    <div id="area-turno-turma" class="hidden">
+                        <label>Turno da Turma:</label>
+                        <select id="cad-turno-turma">
+                            <option value="MANHÃ">MANHÃ</option><option value="TARDE">TARDE</option><option value="NOITE">NOITE</option>
+                        </select>
+                    </div>
+
+                    <div id="area-restricoes">
+                        <label>Indisponibilidade do Professor:</label>
+                        <div class="restricao-table-wrapper">
+                            <table class="restricao-table">
+                                <thead>
+                                    <tr>
+                                        <th>H</th>
+                                        <th><button class="btn-day-toggle" onclick="toggleDiaColuna(0)">S</button></th>
+                                        <th><button class="btn-day-toggle" onclick="toggleDiaColuna(1)">T</button></th>
+                                        <th><button class="btn-day-toggle" onclick="toggleDiaColuna(2)">Q</button></th>
+                                        <th><button class="btn-day-toggle" onclick="toggleDiaColuna(3)">Q</button></th>
+                                        <th><button class="btn-day-toggle" onclick="toggleDiaColuna(4)">S</button></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="corpo-restricao"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="area-carga" class="hidden">
+                        <label>Aulas Semanais:</label>
+                        <input type="number" id="cad-carga" value="2">
+                    </div>
+
+                    <button class="btn-blue" onclick="salvar()" style="margin-top:10px">Salvar Dados</button>
+                    <button id="btn-cancelar" class="hidden" onclick="cancelarEdicao()" style="background:#a0aec0; color:white; width:100%; margin-top:5px">Cancelar</button>
+
+                    <div class="grid-gestao">
+                        <div class="col-gestao"><h4>Profs</h4><div id="list-profs"></div></div>
+                        <div class="col-gestao"><h4>Discs</h4><div id="list-discs"></div></div>
+                        <div class="col-gestao"><h4>Turmas</h4><div id="list-turmas"></div></div>
+                    </div>
+
+                    <div class="search-section">
+                        <h4>🔍 Filtro de Grade Individual</h4>
+                        <select id="busca-tipo" onchange="atualizarSelectBusca()">
+                            <option value="p">Professor (Grade Semanal)</option>
+                            <option value="t">Turma (Grade Semanal)</option>
+                        </select>
+                        <select id="busca-id" onchange="executarBusca()"></select>
+                    </div>
+
+                    <div class="backup-section">
+                        <button class="btn-backup" onclick="exportarBackup()">📥 Exportar Backup</button>
+                        <button class="btn-backup" onclick="document.getElementById('fileInput').click()">📤 Importar Backup</button>
+                        <input type="file" id="fileInput" class="hidden" accept=".json" onchange="importarBackup(event)">
+                    </div>
+                </div>
+
+                <div id="menu-operador" class="hidden">
+                    <h3>📅 Montagem de Grade</h3>
+                    <label>Turno da Escola:</label>
+                    <select id="sel-turno-vinc" onchange="gerarGradeEscola()">
+                        <option value="MANHÃ">MANHÃ</option><option value="TARDE">TARDE</option><option value="NOITE">NOITE</option>
+                    </select>
+                    <hr>
+                    <label>Vincular Professor:</label>
+                    <select id="sel-p"></select>
+                    <label>Disciplina:</label>
+                    <select id="sel-d"></select>
+                    <label>Para a Turma:</label>
+                    <select id="sel-t"></select>
+                    <button class="btn-blue" onclick="vincular()" style="margin-top:10px">Confirmar Vínculo</button>
+                    <button class="btn-green" onclick="gerarGradeEscola()" style="margin-top:10px">🔄 ATUALIZAR GRADE</button>
+                    <button onclick="window.print()" style="margin-top:10px; width:100%; background:#4a5568; color:white;">🖨️ IMPRIMIR GRADE</button>
+                </div>
+            </aside>
+
+            <main class="content" id="grade-area"></main>
+        </div>
+    </div>
+
+    <script>
+        const TURNOS_DEF = {
+            "MANHÃ": [{h: "07:30"}, {h: "08:15"}, {h: "09:00"}, {h: "09:45"}, {h: "10:30", type: "intervalo"}, {h: "10:45"}, {h: "11:30"}, {h: "12:15"}],
+            "TARDE": [{h: "13:30"}, {h: "14:15"}, {h: "15:00"}, {h: "15:45"}, {h: "16:30", type: "intervalo"}, {h: "16:45"}, {h: "17:30"}, {h: "18:15"}],
+            "NOITE": [{h: "18:40"}, {h: "19:20"}, {h: "20:00"}, {h: "20:40"}, {h: "21:20", type: "intervalo"}, {h: "21:35"}]
+        };
+        const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta"];
+        const DB_KEY = 'sge_anisio_v27';
+        let db = JSON.parse(localStorage.getItem(DB_KEY)) || { profs: [], discs: [], turmas: [], vincs: [] };
+
+        function montarMatrizRestricao() {
+            const corpo = document.getElementById('corpo-restricao'); corpo.innerHTML = ""; let hIdx = 0;
+            Object.keys(TURNOS_DEF).forEach(t => {
+                corpo.innerHTML += `<tr class="turno-label"><td colspan="6">${t}</td></tr>`;
+                TURNOS_DEF[t].forEach(item => {
+                    if(item.type !== "intervalo") {
+                        let row = `<tr><td>${item.h}</td>`;
+                        for(let d=0; d<5; d++) row += `<td><input type="checkbox" class="check-disp" data-dia="${d}" data-hidx="${hIdx}" checked></td>`;
+                        corpo.innerHTML += row + "</tr>";
+                    } else corpo.innerHTML += `<tr style="background:#eee"><td>Int.</td><td colspan="5"></td></tr>`;
+                    hIdx++;
+                });
+            });
+        }
+        montarMatrizRestricao();
+
+        function exportarBackup() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", "backup_anisio_teixeira_" + new Date().toLocaleDateString() + ".json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function importarBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedDb = JSON.parse(e.target.result);
+                    if (confirm("Isso irá substituir todos os dados atuais. Deseja continuar?")) {
+                        db = importedDb;
+                        localStorage.setItem(DB_KEY, JSON.stringify(db));
+                        location.reload();
+                    }
+                } catch (err) { alert("Arquivo inválido!"); }
+            };
+            reader.readAsText(file);
+        }
+
+        function toggleDiaColuna(d) {
+            const checks = document.querySelectorAll(`.check-disp[data-dia="${d}"]`);
+            const algumDesmarcado = Array.from(checks).some(c => !c.checked);
+            checks.forEach(c => c.checked = algumDesmarcado);
+        }
+
+        function autenticar() {
+            const u = document.getElementById('user').value.toLowerCase().trim();
+            if (u === 'admin' || u === 'operador') {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('main-system').classList.remove('hidden');
+                if(u === 'admin') { document.getElementById('menu-admin').classList.remove('hidden'); listar(); atualizarSelectBusca(); }
+                else { document.getElementById('menu-operador').classList.remove('hidden'); carregarSelects(); gerarGradeEscola(); }
+            }
+        }
+
+        function alternarCampos() {
+            const t = document.getElementById('cad-tipo').value;
+            document.getElementById('area-restricoes').classList.toggle('hidden', t !== 'profs');
+            document.getElementById('area-carga').classList.toggle('hidden', t !== 'discs');
+            document.getElementById('area-turno-turma').classList.toggle('hidden', t !== 'turmas');
+        }
+
+        function salvar() {
+            const t = document.getElementById('cad-tipo').value;
+            const n = document.getElementById('cad-nome').value.toUpperCase().trim();
+            const idEdit = document.getElementById('edit-id').value;
+            if(!n) return;
+            let item = { id: idEdit || Date.now(), nome: n };
+            if(t === 'profs') item.indisponivel = Array.from(document.querySelectorAll('.check-disp:not(:checked)')).map(c => ({d: parseInt(c.dataset.dia), h: parseInt(c.dataset.hidx)}));
+            if(t === 'discs') item.carga = parseInt(document.getElementById('cad-carga').value);
+            if(t === 'turmas') item.turno = document.getElementById('cad-turno-turma').value;
+            if(idEdit) db[t] = db[t].map(x => x.id == idEdit ? item : x); else db[t].push(item);
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+            cancelarEdicao(); listar(); atualizarSelectBusca();
+        }
+
+        function listar() {
+            ['profs', 'discs', 'turmas'].forEach(k => {
+                document.getElementById(`list-${k}`).innerHTML = db[k].map(i => `<div class="item-gestao"><span>${i.nome}</span><div><button onclick="prepararEdicao('${k}', ${i.id})">E</button><button onclick="eliminar('${k}', ${i.id})">X</button></div></div>`).join('');
+            });
+        }
+
+        function atualizarSelectBusca() {
+            const tipo = document.getElementById('busca-tipo').value;
+            const select = document.getElementById('busca-id');
+            const fonte = tipo === 'p' ? 'profs' : 'turmas';
+            select.innerHTML = '<option value="">Selecione...</option>' + db[fonte].map(x => `<option value="${x.id}">${x.nome}</option>`).join('');
+        }
+
+        function executarBusca() {
+            const tipo = document.getElementById('busca-tipo').value;
+            const id = document.getElementById('busca-id').value;
+            if(!id) return;
+            if(tipo === 'p') gerarGradeIndividualProfessor(id);
+            else { 
+                const turma = db.turmas.find(x => x.id == id);
+                document.getElementById('sel-turno-vinc').value = turma.turno;
+                gerarGradeEscola(id);
+            }
+        }
+
+        function simularAulaProfessor(profId, diaIdx, horAbsoluto) {
+            let filaGeral = [...db.vincs.flatMap(v => Array(v.d.carga).fill({...v}))];
+            let profOcupado = {}; 
+            let resultado = null;
+            for(let d = 0; d <= diaIdx; d++) {
+                Object.keys(TURNOS_DEF).forEach(turno => {
+                    let hRel = 0;
+                    let offset = turno === "MANHÃ" ? 0 : (turno === "TARDE" ? 8 : 16);
+                    const turmasTurno = db.turmas.filter(t => t.turno === turno);
+                    TURNOS_DEF[turno].forEach(cfg => {
+                        if(cfg.type !== "intervalo") {
+                            const hA = offset + hRel;
+                            turmasTurno.forEach(tur => {
+                                const idx = filaGeral.findIndex(a => 
+                                    a.t.id === tur.id && 
+                                    !(a.p.indisponivel || []).some(r => r.d === d && r.h === hA) &&
+                                    !profOcupado[`${d}-${hA}-${a.p.id}`]
+                                );
+                                if(idx !== -1) {
+                                    const aula = filaGeral[idx];
+                                    if(d === diaIdx && hA === horAbsoluto && aula.p.id == profId) resultado = aula;
+                                    profOcupado[`${d}-${hA}-${aula.p.id}`] = true;
+                                    filaGeral.splice(idx, 1);
+                                }
+                            }); hRel++;
+                        } else hRel++;
+                    });
+                });
+            }
+            return resultado;
+        }
+
+        function gerarGradeIndividualProfessor(profId) {
+            const prof = db.profs.find(p => p.id == profId);
+            const vincsProf = db.vincs.filter(v => v.p.id == profId);
+            const area = document.getElementById('grade-area');
+            area.innerHTML = `<h2 style="text-align:center">Grade Individual: ${prof.nome}</h2>`;
+
+            DIAS.forEach((dia, dIdx) => {
+                let html = `<div class="dia-bloco"><h3>${dia}</h3><table class="grade-table"><tr><th>Hora</th><th>Disciplina / Turma</th></tr>`;
+                let hGlobalIdx = 0;
+                Object.keys(TURNOS_DEF).forEach(turnoNome => {
+                    TURNOS_DEF[turnoNome].forEach(horario => {
+                        if(horario.type !== "intervalo") {
+                            const aula = simularAulaProfessor(profId, dIdx, hGlobalIdx);
+                            if(aula) html += `<tr><td>${horario.h}</td><td class="aula-ativa">${aula.d.nome}<br><small>${aula.t.nome}</small></td></tr>`;
+                            else html += `<tr><td>${horario.h}</td><td class="celula-vazia">-</td></tr>`;
+                        }
+                        hGlobalIdx++;
+                    });
+                });
+                area.innerHTML += html + `</table></div>`;
+            });
+        }
+
+        function gerarGradeEscola(focusTurmaId = null) {
+            const turnoSel = document.getElementById('sel-turno-vinc').value;
+            const area = document.getElementById('grade-area');
+            const turmas = db.turmas.filter(t => t.turno === turnoSel);
+            area.innerHTML = `<h2 style="text-align:center">Grade: ${turnoSel}</h2>`;
+            let fila = [...db.vincs.flatMap(v => Array(v.d.carga).fill({...v}))];
+            let profOcupado = {}; 
+
+            DIAS.forEach((dia, dIdx) => {
+                let html = `<div class="dia-bloco"><h3>${dia}</h3><table class="grade-table"><tr><th style="width:70px">Hora</th>`;
+                turmas.forEach(t => html += `<th>${t.nome}</th>`);
+                html += `</tr>`;
+                let offset = turnoSel === "MANHÃ" ? 0 : (turnoSel === "TARDE" ? 8 : 16);
+                TURNOS_DEF[turnoSel].forEach((config, hRel) => {
+                    const hAbs = offset + hRel;
+                    if(config.type === "intervalo") html += `<tr><td>Int.</td>${turmas.map(() => `<td class="celula-vazia">-</td>`).join('')}</tr>`;
+                    else {
+                        html += `<tr><td>${config.h}</td>`;
+                        turmas.forEach(turma => {
+                            const idx = fila.findIndex(a => a.t.id === turma.id && !(a.p.indisponivel || []).some(r => r.d === dIdx && r.h === hAbs) && !profOcupado[`${dIdx}-${hAbs}-${a.p.id}`]);
+                            if(idx !== -1) {
+                                const v = fila[idx];
+                                html += `<td class="aula-ativa"><span class="del-btn" onclick="excluirVinc(${v.vincId})">×</span>${v.d.nome}<br><small>${v.p.nome}</small></td>`;
+                                profOcupado[`${dIdx}-${hAbs}-${v.p.id}`] = true;
+                                fila.splice(idx, 1);
+                            } else html += `<td class="celula-vazia">-</td>`;
+                        });
+                        html += `</tr>`;
+                    }
+                });
+                area.innerHTML += html + `</table></div>`;
+            });
+        }
+
+        function vincular() {
+            const p = db.profs.find(x => x.id == document.getElementById('sel-p').value);
+            const d = db.discs.find(x => x.id == document.getElementById('sel-d').value);
+            const t = db.turmas.find(x => x.id == document.getElementById('sel-t').value);
+            if(!p || !d || !t) return alert("Preencha tudo");
+            db.vincs.push({ vincId: Date.now(), p, d, t, turno: t.turno });
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+            gerarGradeEscola();
+        }
+
+        function eliminar(tipo, id) { if(confirm("Excluir?")) { db[tipo] = db[tipo].filter(x => x.id != id); localStorage.setItem(DB_KEY, JSON.stringify(db)); listar(); atualizarSelectBusca(); } }
+        function excluirVinc(id) { if(confirm("Remover aula?")) { db.vincs = db.vincs.filter(v => v.vincId != id); localStorage.setItem(DB_KEY, JSON.stringify(db)); gerarGradeEscola(); } }
+        function prepararEdicao(tipo, id) {
+            const item = db[tipo].find(x => x.id == id);
+            document.getElementById('cad-tipo').value = tipo;
+            document.getElementById('cad-nome').value = item.nome;
+            document.getElementById('edit-id').value = id;
+            if(tipo === 'profs') {
+                document.querySelectorAll('.check-disp').forEach(c => c.checked = true);
+                (item.indisponivel || []).forEach(r => {
+                    const el = document.querySelector(`.check-disp[data-dia="${r.d}"][data-hidx="${r.h}"]`);
+                    if(el) el.checked = false;
+                });
+            }
+            if(tipo === 'turmas') document.getElementById('cad-turno-turma').value = item.turno;
+            alternarCampos();
+            document.getElementById('btn-cancelar').classList.remove('hidden');
+        }
+        function cancelarEdicao() { document.getElementById('edit-id').value = ""; document.getElementById('cad-nome').value = ""; document.getElementById('btn-cancelar').classList.add('hidden'); }
+        function carregarSelects() {
+            const f = (id, k) => document.getElementById(id).innerHTML = db[k].map(x => `<option value="${x.id}">${x.nome}</option>`).join('');
+            f('sel-p', 'profs'); f('sel-d', 'discs'); f('sel-t', 'turmas');
+        }
+    </script>
+</body>
+</html>
